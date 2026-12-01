@@ -6,12 +6,19 @@ import FoodIcon from "@/app/components/FoodIcon";
 
 function formatTime(isoString: string): string {
   const d = new Date(isoString);
-  return new Intl.DateTimeFormat("en-IN", {
+  const time = new Intl.DateTimeFormat("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
     hour12: true,
     timeZone: "Asia/Kolkata",
   }).format(d);
+  const date = new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(d);
+  return `${time} | ${date}`;
 }
 
 export interface CanteenAnalyticsProps {
@@ -1564,9 +1571,9 @@ export default function CanteenAnalytics({
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                       <FoodIcon name={r.item} size="28px" />
-                      <div>
+                      <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: "13px", fontWeight: 700, color: "#431407" }}>{r.item}</div>
                         <div style={{ fontSize: "11px", color: "#9a3412", opacity: 0.8, marginTop: 2 }}>
                           {formatTime(r.createdAt)}
@@ -1585,6 +1592,7 @@ export default function CanteenAnalytics({
                         fontWeight: 800,
                         fontSize: "13px",
                         whiteSpace: "nowrap",
+                        flexShrink: 0,
                       }}
                     >
                       {"⭐".repeat(badgeRating)} {badgeRating}/5
