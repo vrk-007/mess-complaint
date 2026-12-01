@@ -3,7 +3,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rateLimit";
-import { validateAndBurnToken } from "@/app/actions/qrToken";
 import { revalidatePath } from "next/cache";
 
 // ─── Limits ──────────────────────────────────────────────────────────────────
@@ -39,7 +38,6 @@ export async function submitComplaint(
     const category     = (formData.get("category")     as string)?.trim();
     const incidentDate = (formData.get("incidentDate") as string)?.trim();
     const description  = (formData.get("description")  as string)?.trim();
-    const qrToken      = (formData.get("qrToken")      as string)?.trim();
     const imageUrl     = (formData.get("imageUrl")     as string)?.trim() || null;
 
     // ── Required check ────────────────────────────────────────────────────────
@@ -50,17 +48,6 @@ export async function submitComplaint(
     const validMesses = [userMess, MAIN_CANTEEN].filter(Boolean);
     if (!validMesses.includes(mess))
       return { success: false, error: "Invalid venue selection." };
-
-    // ── QR token check (validate and atomically burn — only required for Mess) ─
-    let tokenId: string | null = null;
-    if (mess !== MAIN_CANTEEN) {
-      if (!qrToken)
-        return {
-          success: false,
-          error: "Mess Authority QR scan is required. Please scan the coordinator's QR code.",
-        };
-      tokenId = await validateAndBurnToken(qrToken);
-    }
 
     // ── Enum validation (prevents injecting garbage values) ──────────────────
     if (!VALID_MEALS.includes(meal))
@@ -115,7 +102,6 @@ export async function submitComplaint(
         incidentDate: incidentDate || null,
         description,
         imageUrl,
-        tokenId,
       },
     });
 

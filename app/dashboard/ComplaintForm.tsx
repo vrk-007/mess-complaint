@@ -1,14 +1,12 @@
 "use client";
 
-import { useState, lazy, Suspense, useRef } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { submitComplaint } from "@/app/actions/complaint";
 import { submitCanteenRating } from "@/app/actions/canteenRating";
 import { compressImage } from "@/lib/imageCompression";
 import { supabase } from "@/lib/supabaseClient";
 import CanteenItemSelector from "@/app/components/CanteenItemSelector";
-
-const QRScanner = lazy(() => import("./QRScanner"));
 
 const DESC_MAX = 500;
 const MEALS = ["Breakfast", "Lunch", "Snacks", "Dinner"];
@@ -151,16 +149,12 @@ export default function ComplaintForm({ mess }: { mess: string }) {
   const [selectedMeal, setSelectedMeal] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
 
-  // QR verification state (only required for Mess, not Canteen)
-  const [qrToken, setQrToken] = useState("");
-  const [qrVerified, setQrVerified] = useState(false);
-  const [showScanner, setShowScanner] = useState(false);
-
-  // Image capture state
+  // Image capture / upload state
   const [capturedPreview, setCapturedPreview] = useState<string | null>(null);
   const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const todayStr = new Date().toISOString().split("T")[0];
 
   // ── Canteen Rating State (Above Venue when Canteen selected) ─
@@ -179,17 +173,19 @@ export default function ComplaintForm({ mess }: { mess: string }) {
   const [ratingError, setRatingError] = useState("");
   const [isRatingPending, setIsRatingPending] = useState(false);
 
-  const handleScan = (token: string) => {
-    setQrToken(token);
-    setQrVerified(true);
-    setShowScanner(false);
-  };
-
-  // Handle native camera capture
-  const handleCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handle live camera capture or gallery/device upload
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!file.type.startsWith("image/")) {
+      setErrorMsg("Please select a valid image file.");
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+      if (uploadInputRef.current) uploadInputRef.current.value = "";
+      return;
+    }
+
+    setErrorMsg("");
     setIsCompressing(true);
     try {
       const compressed = await compressImage(file);
@@ -205,6 +201,7 @@ export default function ComplaintForm({ mess }: { mess: string }) {
     } finally {
       setIsCompressing(false);
       if (cameraInputRef.current) cameraInputRef.current.value = "";
+      if (uploadInputRef.current) uploadInputRef.current.value = "";
     }
   };
 
@@ -212,6 +209,7 @@ export default function ComplaintForm({ mess }: { mess: string }) {
     setCapturedPreview(null);
     setCapturedFile(null);
     if (cameraInputRef.current) cameraInputRef.current.value = "";
+    if (uploadInputRef.current) uploadInputRef.current.value = "";
   };
 
   // ── Handle Rating Submission (Item + 1-5 Stars) ─────────────
@@ -282,12 +280,8 @@ export default function ComplaintForm({ mess }: { mess: string }) {
 
     if (!selectedMeal) return setErrorMsg("Please select a meal.");
     if (!selectedCategory) return setErrorMsg("Please select a category.");
-    if (!isCanteen && (!qrVerified || !qrToken)) {
-      return setErrorMsg("Please scan the Mess Authority QR code first.");
-    }
 
     const formData = new FormData(e.currentTarget);
-    formData.set("qrToken", qrToken);
     const form = e.currentTarget;
 
     const incidentDate = (formData.get("incidentDate") as string)?.trim();
@@ -329,8 +323,6 @@ export default function ComplaintForm({ mess }: { mess: string }) {
       setSelectedCategory("");
       setSelectedVenue(mess);
       setDescLen(0);
-      setQrToken("");
-      setQrVerified(false);
       setCapturedPreview(null);
       setCapturedFile(null);
       setTimeout(() => setStatus("idle"), 4000);
@@ -633,7 +625,6 @@ export default function ComplaintForm({ mess }: { mess: string }) {
                 type="button"
                 onClick={() => {
                   setSelectedVenue(value);
-                  if (value === "VNIT Canteen") setShowScanner(false);
                 }}
                 style={{
                   flex: 1,
@@ -780,19 +771,27 @@ export default function ComplaintForm({ mess }: { mess: string }) {
           </div>
         </div>
 
-        {/* Camera Capture Section (Rear Camera Only) */}
+        {/* Photo Evidence Section (Take Live Photo or Upload Photo) */}
         <div>
           <label className="label">
-            Live Photo Evidence <span style={{ fontWeight: 400, opacity: 0.6 }}>(Optional)</span>
+            Photo Evidence <span style={{ fontWeight: 400, opacity: 0.6 }}>(Optional)</span>
           </label>
           <input
             ref={cameraInputRef}
             type="file"
             accept="image/*"
             capture="environment"
-            onChange={handleCameraCapture}
+            onChange={handlePhotoSelect}
             style={{ display: "none" }}
             id="camera-file-input"
+          />
+          <input
+            ref={uploadInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handlePhotoSelect}
+            style={{ display: "none" }}
+            id="upload-file-input"
           />
           {capturedPreview ? (
             <div style={{
@@ -808,7 +807,7 @@ export default function ComplaintForm({ mess }: { mess: string }) {
             }}>
               <img
                 src={capturedPreview}
-                alt="Captured evidence"
+                alt="Photo evidence preview"
                 style={{ width: "100%", maxHeight: "260px", objectFit: "cover" }}
               />
               <button
@@ -837,108 +836,62 @@ export default function ComplaintForm({ mess }: { mess: string }) {
             </div>
           ) : (
             <div>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                disabled={isCompressing}
-                style={{
-                  width: "100%",
-                  padding: "16px",
-                  borderRadius: "14px",
-                  border: "2px dashed #fed7aa",
-                  background: "rgba(255,255,255,0.6)",
-                  color: "#9a3412",
-                  fontWeight: 600,
-                  fontSize: "14px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                {isCompressing ? "⏳ Processing photo…" : "📷 Take Live Photo"}
-              </button>
+              <div style={{ display: "flex", gap: "10px" }}>
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  disabled={isCompressing}
+                  style={{
+                    flex: 1,
+                    padding: "14px 12px",
+                    borderRadius: "14px",
+                    border: "2px dashed #fed7aa",
+                    background: "rgba(255,255,255,0.6)",
+                    color: "#9a3412",
+                    fontWeight: 600,
+                    fontSize: "13.5px",
+                    cursor: isCompressing ? "not-allowed" : "pointer",
+                    opacity: isCompressing ? 0.6 : 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "7px",
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  {isCompressing ? "⏳ Processing…" : "📷 Take Live Photo"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => uploadInputRef.current?.click()}
+                  disabled={isCompressing}
+                  style={{
+                    flex: 1,
+                    padding: "14px 12px",
+                    borderRadius: "14px",
+                    border: "2px dashed #fed7aa",
+                    background: "rgba(255,255,255,0.6)",
+                    color: "#9a3412",
+                    fontWeight: 600,
+                    fontSize: "13.5px",
+                    cursor: isCompressing ? "not-allowed" : "pointer",
+                    opacity: isCompressing ? 0.6 : 1,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "7px",
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  {isCompressing ? "⏳ Processing…" : "🖼️ Upload Photo"}
+                </button>
+              </div>
               <div style={{ fontSize: "11px", color: "#9a3412", opacity: 0.75, marginTop: 5, textAlign: "center" }}>
-                Opens camera to capture live evidence directly
+                Capture a live photo or upload an image from your gallery
               </div>
             </div>
           )}
         </div>
-
-        {/* QR Authority Verification (Only for Mess, not needed for VNIT Canteen) */}
-        {!isCanteen && (
-          <div>
-            <label className="label">🔐 Mess Authority Verification</label>
-            {qrVerified ? (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  padding: "14px 18px",
-                  background: "rgba(34,197,94,0.08)",
-                  border: "1.5px solid rgba(34,197,94,0.35)",
-                  borderRadius: 14,
-                }}
-              >
-                <span style={{ fontSize: "24px" }}>✅</span>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: "14px", color: "#15803d" }}>
-                    Mess Authority Verified
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#16a34a", marginTop: 2 }}>
-                    QR scanned successfully — you may now submit
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => { setQrVerified(false); setQrToken(""); }}
-                  style={{
-                    marginLeft: "auto",
-                    fontSize: "11px",
-                    color: "#6b7280",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    textDecoration: "underline",
-                    padding: 0,
-                  }}
-                >
-                  Re-scan
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowScanner(true)}
-                style={{
-                  width: "100%",
-                  padding: "16px",
-                  borderRadius: 14,
-                  border: "2px dashed #fed7aa",
-                  background: "#fff7ed",
-                  color: "#9a3412",
-                  fontWeight: 700,
-                  fontSize: "15px",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  transition: "all 0.2s ease",
-                }}
-              >
-                <span style={{ fontSize: "22px" }}>📷</span>
-                Scan Mess QR to Verify
-              </button>
-            )}
-            <div style={{ fontSize: "12px", color: "#78350f", marginTop: 6, fontWeight: 500 }}>
-              The on-duty Mess or Canteen Coordinator will show you the QR to scan.
-            </div>
-          </div>
-        )}
 
         {/* Feedback Banners */}
         {status === "success" && (
@@ -984,16 +937,16 @@ export default function ComplaintForm({ mess }: { mess: string }) {
         {/* Submit Complaint / Suggestion Button */}
         <button
           type="submit"
-          disabled={isPending || (!isCanteen && !qrVerified)}
+          disabled={isPending}
           className="btn-primary"
           style={{
             padding: "16px 24px",
             fontSize: "16px",
             marginTop: "8px",
             width: "100%",
-            opacity: (isPending || (!isCanteen && !qrVerified)) ? 0.5 : 1,
+            opacity: isPending ? 0.5 : 1,
             transition: "opacity 0.2s ease",
-            cursor: (!isCanteen && !qrVerified) ? "not-allowed" : "pointer",
+            cursor: isPending ? "not-allowed" : "pointer",
           }}
           id="submit-complaint-btn"
         >
@@ -1077,16 +1030,6 @@ export default function ComplaintForm({ mess }: { mess: string }) {
           }
         `}</style>
       </form>
-
-      {/* QR Scanner modal (lazy-loaded, only mounts when opened and not canteen) */}
-      {!isCanteen && showScanner && (
-        <Suspense fallback={null}>
-          <QRScanner
-            onScan={handleScan}
-            onClose={() => setShowScanner(false)}
-          />
-        </Suspense>
-      )}
     </>
   );
 }

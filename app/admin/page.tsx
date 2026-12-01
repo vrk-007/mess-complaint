@@ -7,7 +7,6 @@ import ResolveModal from "./ResolveModal";
 import ApprovalActions from "./ApprovalActions";
 import EscalateButton from "./EscalateButton";
 import RemarkBox from "./RemarkBox";
-import QRModal from "./QRModal";
 import ComplaintPhotoViewer from "./ComplaintPhotoViewer";
 import CanteenAnalytics, { CanteenAnalyticsProps } from "./CanteenAnalytics";
 import { Suspense } from "react";
@@ -273,10 +272,8 @@ export default async function AdminDashboard({
             </span>
           </div>
 
-          {/* Right side of nav: QR button + profile */}
+          {/* Right side of nav: profile */}
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <QRModal />
-
             <ProfileDropdown user={session.user} isAdmin={true} />
           </div>
         </div>
