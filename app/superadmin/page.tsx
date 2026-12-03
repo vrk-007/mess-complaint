@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import ProfileDropdown from "@/app/dashboard/ProfileDropdown";
 import SuperAdminFilterBar from "./SuperAdminFilterBar";
 import ComplaintPhotoViewer from "@/app/admin/ComplaintPhotoViewer";
+import TalkToStudentModal from "@/app/admin/TalkToStudentModal";
 import CanteenAnalytics, { CanteenAnalyticsProps } from "@/app/admin/CanteenAnalytics";
 import { Suspense } from "react";
 
@@ -502,6 +503,21 @@ export default async function SuperAdminDashboard({
                     >
                       <span style={{ fontWeight: 700 }}>⏳ Resolution pending approval:</span>{" "}
                       {complaint.resolutionRemark}
+                    </div>
+                  )}
+
+                  {/* Bottom action row: Talk to Student */}
+                  {complaint.user.email && (
+                    <div className="border-t border-orange-100 pt-4 mt-4 flex justify-end items-center">
+                      <TalkToStudentModal
+                        studentEmail={complaint.user.email}
+                        studentName={complaint.user.name}
+                        studentRoll={studentRoll}
+                        adminEmail={session.user.email}
+                        messName={complaint.mess ?? complaint.user.mess}
+                        category={complaint.category}
+                        isCanteen={complaint.mess === "VNIT Canteen"}
+                      />
                     </div>
                   )}
                 </div>

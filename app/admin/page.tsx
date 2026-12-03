@@ -7,6 +7,7 @@ import ResolveModal from "./ResolveModal";
 import ApprovalActions from "./ApprovalActions";
 import EscalateButton from "./EscalateButton";
 import RemarkBox from "./RemarkBox";
+import TalkToStudentModal from "./TalkToStudentModal";
 import ComplaintPhotoViewer from "./ComplaintPhotoViewer";
 import CanteenAnalytics, { CanteenAnalyticsProps } from "./CanteenAnalytics";
 import { Suspense } from "react";
@@ -545,8 +546,19 @@ export default async function AdminDashboard({
                       ) : null}
                     </div>
 
-                    {/* Right side: resolve button */}
-                    <div>
+                    {/* Right side: Talk to Student + Resolve button */}
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                      {complaint.user.email && (
+                        <TalkToStudentModal
+                          studentEmail={complaint.user.email}
+                          studentName={complaint.user.name}
+                          studentRoll={studentRoll}
+                          adminEmail={session.user.email}
+                          messName={complaint.mess ?? complaint.user.mess}
+                          category={complaint.category}
+                          isCanteen={complaint.mess === "VNIT Canteen"}
+                        />
+                      )}
                       {!complaint.resolved && !complaint.pendingApproval && (
                         <ResolveModal complaintId={complaint.id} />
                       )}
