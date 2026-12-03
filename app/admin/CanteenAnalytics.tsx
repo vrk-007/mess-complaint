@@ -1928,13 +1928,13 @@ export default function CanteenAnalytics({
                 )}
               </div>
 
-              {/* Latest Reviews Ticker (Only 3 stars and above for current view) */}
+              {/* Latest Reviews Ticker (Only 4 stars and above for current view) */}
               {(() => {
                 const highRatings = filteredRatings.filter((r) => {
                   const val = isDimensionActive
                     ? (activeDimension === "staff" ? r.staffRating : r.cleanlinessRating) || 0
                     : r.rating;
-                  return val >= 3;
+                  return val >= 4;
                 });
                 if (highRatings.length === 0) return null;
                 const MIN_VISIBLE = 6;

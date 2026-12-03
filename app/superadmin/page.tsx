@@ -33,6 +33,15 @@ function formatDate(date: Date) {
   }).format(new Date(date));
 }
 
+function getStudentRollNo(email?: string | null, fallbackRollNo?: string | null): string | null {
+  if (email) {
+    const trimmed = email.trim();
+    const match = trimmed.match(/^([^@]+)@students\.vnit\.ac\.in$/i);
+    if (match?.[1]) return match[1].toUpperCase();
+  }
+  return fallbackRollNo?.trim() ? fallbackRollNo.trim().toUpperCase() : null;
+}
+
 export default async function SuperAdminDashboard({
   searchParams,
 }: {
@@ -82,7 +91,7 @@ export default async function SuperAdminDashboard({
     // Escalated view: most recently escalated first; All view: most recently created first
     orderBy: viewAll ? { createdAt: "desc" } : { forwardedAt: "desc" },
     include: {
-      user: { select: { name: true, rollNo: true, hostel: true, mess: true } },
+      user: { select: { name: true, email: true, rollNo: true, hostel: true, mess: true } },
     },
   });
 
@@ -381,6 +390,7 @@ export default async function SuperAdminDashboard({
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {complaints.map((complaint) => {
               const catColor = CATEGORY_COLORS[complaint.category] ?? "#6b7280";
+              const studentRoll = getStudentRollNo(complaint.user.email, complaint.user.rollNo);
 
               return (
                 <div
@@ -395,8 +405,13 @@ export default async function SuperAdminDashboard({
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 8 }}>
                     <div style={{ fontWeight: 600, color: "#78350f", fontSize: "14.5px", minWidth: 0, flex: 1, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <span>👤 {complaint.user.name}</span>
-                      {complaint.user.rollNo && (
-                        <span style={{ fontSize: 12, color: "#9a3412", opacity: 0.7 }}>({complaint.user.rollNo})</span>
+                      {studentRoll && (
+                        <>
+                          <span style={{ color: "#fdba74", fontWeight: 400 }}>|</span>
+                          <span style={{ fontSize: "13px", fontWeight: 400, color: "#9a3412", opacity: 0.72 }}>
+                            {studentRoll}
+                          </span>
+                        </>
                       )}
                     </div>
 
