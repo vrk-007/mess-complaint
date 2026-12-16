@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/reminder",
       "schedule": "40 12 2,4,6,8,10,12,14,16,18,20,22,24,26,28,30 * *"
+    },
+    {
+      "path": "/api/cron/superadmin-reminder",
+      "schedule": "40 12 17,25 * *"
     }
   ]
 }

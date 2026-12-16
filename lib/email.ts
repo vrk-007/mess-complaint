@@ -230,3 +230,39 @@ export async function sendReminderEmail({
     to.map((recipient) => sendEmail({ to: [recipient], subject, html }))
   );
 }
+
+// ── 5. Bi-monthly SuperAdmin reminder email (17th & 25th of every month) ──────
+export async function sendSuperAdminReminderEmail() {
+  const to = getEmails("SUPER_ADMIN_EMAILS");
+  const baseUrl = (process.env.NEXTAUTH_URL ?? "https://messportal.vercel.app").replace(/\/$/, "");
+  const superAdminUrl = `${baseUrl}/superadmin`;
+
+  const subject = `📋 Mess Portal Reminder — Please Review Current Complaints/Suggestions`;
+
+  const html = `
+      <div style="font-family:Inter,sans-serif;max-width:520px;margin:0 auto;background:#fffaf5;border-radius:16px;overflow:hidden;border:1px solid #fed7aa;">
+        <div style="background:linear-gradient(135deg,#f97316,#ef4444);padding:24px 28px;">
+          <h1 style="color:white;margin:0;font-size:20px;font-weight:800;">🛡️ Mess Portal Reminder</h1>
+          <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:14px;">Scheduled portal check-in for Mess &amp; Canteen Incharges.</p>
+        </div>
+        <div style="padding:28px;">
+          <p style="font-size:15px;font-weight:700;color:#431407;margin:0 0 10px;">Respected Incharges,</p>
+          <p style="font-size:15px;color:#431407;line-height:1.6;margin:0 0 22px;">
+            Please have a look on the Mess Portal for current complaints/suggestions.
+          </p>
+          <div style="text-align:center;">
+            <a href="${superAdminUrl}" style="display:inline-block;padding:13px 32px;background:linear-gradient(135deg,#f97316,#ef4444);color:white;font-weight:700;font-size:14px;border-radius:10px;text-decoration:none;box-shadow:0 4px 14px rgba(249,115,22,0.35);">
+              🛡️ Visit Mess Portal
+            </a>
+          </div>
+        </div>
+        <div style="padding:14px 28px;border-top:1px solid #fed7aa;font-size:12px;color:#9a3412;text-align:center;">
+          Mess Complaint Portal · Powered by <strong>Nexalaya</strong> · Reminder sent on 17th &amp; 25th of every month
+        </div>
+      </div>
+    `;
+
+  await Promise.all(
+    to.map((recipient) => sendEmail({ to: [recipient], subject, html }))
+  );
+}
