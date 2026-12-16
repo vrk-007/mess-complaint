@@ -42,6 +42,64 @@ async function sendEmail({
   return data;
 }
 
+// ── Batch helper: send individual 1:1 emails via Resend Batch API (1 req / 100 emails) ──
+async function sendIndividualEmails({
+  to,
+  subject,
+  html,
+}: {
+  to: string[];
+  subject: string;
+  html: string;
+}): Promise<{ sentCount: number; failedCount: number }> {
+  const resend = getResend();
+  if (!resend) {
+    console.error("[email] RESEND_API_KEY is not set");
+    return { sentCount: 0, failedCount: 0 };
+  }
+
+  const uniqueRecipients = Array.from(
+    new Set(to.map((e) => e.trim().toLowerCase()).filter(Boolean))
+  );
+  if (!uniqueRecipients.length) return { sentCount: 0, failedCount: 0 };
+
+  const from = getFromAddress();
+  const BATCH_SIZE = 100;
+  let sentCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < uniqueRecipients.length; i += BATCH_SIZE) {
+    if (i > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+
+    const chunk = uniqueRecipients.slice(i, i + BATCH_SIZE);
+    const payload = chunk.map((recipient) => ({
+      from,
+      to: [recipient],
+      subject,
+      html,
+    }));
+
+    const { data, error } = await resend.batch.send(payload, {
+      batchValidation: "permissive",
+    });
+
+    if (error) {
+      console.error("[email] Resend batch error:", error);
+      throw new Error(`Resend send failed: ${error.message}`);
+    }
+
+    sentCount += data?.data?.length ?? 0;
+    if (data?.errors?.length) {
+      failedCount += data.errors.length;
+      console.error("[email] Resend batch partial errors:", data.errors);
+    }
+  }
+
+  return { sentCount, failedCount };
+}
+
 // ── Helper: get comma-separated env emails as array ──────────────────────────
 function getEmails(envVar: string): string[] {
   return (process.env[envVar] ?? "")
@@ -224,11 +282,9 @@ export async function sendReminderEmail({
       </div>
     `;
 
-  // Send individually to each recipient so Gmail treats them as 1:1 transactional
-  // emails rather than bulk — prevents overnight delivery delays
-  await Promise.all(
-    to.map((recipient) => sendEmail({ to: [recipient], subject, html }))
-  );
+  // Send individually to each recipient via Resend Batch API (1 request per 100
+  // emails) so Gmail treats them as 1:1 transactional emails without hitting rate limits
+  await sendIndividualEmails({ to, subject, html });
 }
 
 // ── 5. Bi-monthly SuperAdmin reminder email (17th & 25th of every month) ──────
@@ -257,12 +313,10 @@ export async function sendSuperAdminReminderEmail() {
           </div>
         </div>
         <div style="padding:14px 28px;border-top:1px solid #fed7aa;font-size:12px;color:#9a3412;text-align:center;">
-          Mess Complaint Portal · Powered by <strong>Nexalaya</strong> · Reminder sent on 17th &amp; 25th of every month
+          Mess Complaint Portal · Powered by <strong>Nexalaya</strong>
         </div>
       </div>
     `;
 
-  await Promise.all(
-    to.map((recipient) => sendEmail({ to: [recipient], subject, html }))
-  );
+  return sendIndividualEmails({ to, subject, html });
 }

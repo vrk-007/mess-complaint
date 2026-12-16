@@ -48,11 +48,13 @@ export async function GET(request: Request) {
   }
 
   try {
-    await sendSuperAdminReminderEmail();
+    const result = await sendSuperAdminReminderEmail();
 
     return NextResponse.json({
       ok: true,
       sent: true,
+      sentCount: result.sentCount,
+      failedCount: result.failedCount,
     });
   } catch (err: any) {
     console.error("[cron/superadmin-reminder] Error:", err);
