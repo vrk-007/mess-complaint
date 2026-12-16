@@ -1,11 +1,26 @@
 import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import RateProfileDropdown from "./RateProfileDropdown";
 import CanteenRatingForm from "./CanteenRatingForm";
 
+export const dynamic = "force-dynamic";
+
 export default async function RatePage() {
   const session = await auth();
   const isGuest = !session;
+
+  const groupedRatings = await prisma.canteenRating.groupBy({
+    by: ["item"],
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+
+  const itemStats = groupedRatings.map((g) => ({
+    item: g.item,
+    avg: Number((g._avg.rating ?? 0).toFixed(1)),
+    count: g._count.rating,
+  }));
 
   const userEmail = (session?.user?.email ?? "").toLowerCase();
 
@@ -143,7 +158,7 @@ export default async function RatePage() {
 
         {/* Rating Card — same visual as ComplaintForm canteen rating section */}
         <div className="glass" style={{ padding: "28px 28px" }}>
-          <CanteenRatingForm />
+          <CanteenRatingForm itemStats={itemStats} />
         </div>
 
         {/* Exit option for Guest */}

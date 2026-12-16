@@ -65,11 +65,24 @@ export default async function Home() {
   if (!session.user.rollNo) redirect("/onboarding");
 
 
-  // Fetch this student's complaints, newest first
-  const complaints = await prisma.complaint.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: "desc" },
-  });
+  // Fetch this student's complaints + live canteen dish ratings in parallel
+  const [complaints, groupedRatings] = await Promise.all([
+    prisma.complaint.findMany({
+      where: { userId: session.user.id },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.canteenRating.groupBy({
+      by: ["item"],
+      _avg: { rating: true },
+      _count: { rating: true },
+    }),
+  ]);
+
+  const canteenItemStats = groupedRatings.map((g) => ({
+    item: g.item,
+    avg: Number((g._avg.rating ?? 0).toFixed(1)),
+    count: g._count.rating,
+  }));
 
   return (
     <div style={{ minHeight: "100vh", background: "#fffaf5" }}>
@@ -167,7 +180,7 @@ export default async function Home() {
 
         {/* New Complaint / Rating Form */}
         <div className="glass" style={{ padding: "28px 28px" }}>
-          <ComplaintForm mess={session.user.mess!} />
+          <ComplaintForm mess={session.user.mess!} canteenItemStats={canteenItemStats} />
         </div>
 
         {/* Complaints List */}

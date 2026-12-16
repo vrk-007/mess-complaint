@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitCanteenRating } from "@/app/actions/canteenRating";
 import CanteenItemSelector from "@/app/components/CanteenItemSelector";
+import CanteenItemsMarquee, { CanteenItemStat } from "@/app/components/CanteenItemsMarquee";
 
 const CANTEEN_ITEMS = [
   "Samosa",
@@ -123,7 +124,11 @@ function OptionalStarPicker({ label, emoji, value, onChange }: OptionalStarPicke
   );
 }
 
-export default function CanteenRatingForm() {
+export default function CanteenRatingForm({
+  itemStats = [],
+}: {
+  itemStats?: CanteenItemStat[];
+}) {
   const router = useRouter();
   const [selectedItem, setSelectedItem] = useState("");
   const [selectedRating, setSelectedRating] = useState<number>(0);
@@ -228,6 +233,17 @@ export default function CanteenRatingForm() {
           Rate canteen items to help us improve food quality.
         </p>
       </div>
+
+      {/* Moving All Items with Current Ratings */}
+      <CanteenItemsMarquee
+        items={CANTEEN_ITEMS}
+        itemStats={itemStats}
+        selectedItem={selectedItem}
+        onSelectItem={(item) => {
+          setSelectedItem(item);
+          if (ratingError) setRatingError("");
+        }}
+      />
 
       {/* Canteen Item Selector with Food SVGs */}
       <div>

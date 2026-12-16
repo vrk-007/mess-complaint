@@ -7,6 +7,7 @@ import { submitCanteenRating } from "@/app/actions/canteenRating";
 import { compressImage } from "@/lib/imageCompression";
 import { supabase } from "@/lib/supabaseClient";
 import CanteenItemSelector from "@/app/components/CanteenItemSelector";
+import CanteenItemsMarquee, { CanteenItemStat } from "@/app/components/CanteenItemsMarquee";
 
 const DESC_MAX = 500;
 const MEALS = ["Breakfast", "Lunch", "Snacks", "Dinner"];
@@ -135,7 +136,13 @@ function OptionalStarPicker({ label, emoji, value, onChange }: OptionalStarPicke
   );
 }
 
-export default function ComplaintForm({ mess }: { mess: string }) {
+export default function ComplaintForm({
+  mess,
+  canteenItemStats = [],
+}: {
+  mess: string;
+  canteenItemStats?: CanteenItemStat[];
+}) {
   const router = useRouter();
   // Venue toggle: "My Mess" or "VNIT Canteen"
   const [selectedVenue, setSelectedVenue] = useState(mess);
@@ -365,6 +372,17 @@ export default function ComplaintForm({ mess }: { mess: string }) {
               Rate canteen items to help us improve food quality.
             </p>
           </div>
+
+          {/* Moving All Items with Current Ratings */}
+          <CanteenItemsMarquee
+            items={CANTEEN_ITEMS}
+            itemStats={canteenItemStats}
+            selectedItem={selectedItem}
+            onSelectItem={(item) => {
+              setSelectedItem(item);
+              if (ratingError) setRatingError("");
+            }}
+          />
 
           {/* Custom Canteen Item Selector with Food SVGs */}
           <div>
