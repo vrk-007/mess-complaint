@@ -23,6 +23,31 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // ── Domain lock: only send reminder emails from the primary production webapp ──
+  const allowedHost = (process.env.ALLOWED_CRON_HOST ?? "messportal.vercel.app")
+    .trim()
+    .toLowerCase();
+  const requestHost = (
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    url.host
+  )
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+
+  const isNonProductionVercel =
+    Boolean(process.env.VERCEL_ENV) && process.env.VERCEL_ENV !== "production";
+
+  if (isNonProductionVercel || requestHost !== allowedHost) {
+    return NextResponse.json({
+      ok: true,
+      sent: false,
+      skipped: true,
+      reason: `Reminder cron only runs on ${allowedHost} (got ${requestHost})`,
+    });
+  }
+
   try {
     const [pendingCount, pendingApprovalCount] = await Promise.all([
       prisma.complaint.count({ where: { resolved: false, pendingApproval: false } }),
